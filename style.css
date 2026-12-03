@@ -1,0 +1,540 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body, html {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #1e1e1e; /* very dark grey so black image letterbox padding is distinguishable (Claude Opus 4.8, 2026-07-27) */
+    font-family: sans-serif;
+    /* A downward swipe on the image must not trigger Android's pull-to-refresh. */
+    overscroll-behavior: none;
+}
+
+#slideshow-container {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;   /* the part of the screen actually visible under a phone's URL bar */
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#image-wrapper {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    /* The whole area is a tap/swipe surface (script.js). `manipulation` keeps pinch-zoom
+       and panning but drops double-tap zoom, which rapid side taps would otherwise set
+       off. (Claude Fable 5.1, 2026-10-01) */
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+#current-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    transition: opacity 0.5s ease-in-out;
+    -webkit-user-drag: none;
+}
+
+/* Auto-hide overlay: visible unless the core's idleChrome has set html.screens-idle (script.js says when).
+   Do NOT add a :hover rule here — the one that used to be on #slideshow-container
+   latched on touch screens and pinned the bar open after the first tap.
+   (Claude Sonnet 4.6, 2026-06-29; :hover removed Claude Fable 5.1, 2026-10-01; core class 2026-12-03) */
+#ui-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 20px;
+    padding-top: calc(20px + env(safe-area-inset-top, 0px));   /* clear the notch when run from the home screen */
+    background: linear-gradient(rgba(0, 0, 0, 0.8), transparent);
+    color: white;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+html:not(.screens-idle) #ui-overlay {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+#status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    font-size: 0.9rem;
+    text-shadow: 1px 1px 2px black;
+}
+
+#jump-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#jump-input {
+    width: 90px;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: white;
+    font-size: 0.9rem;
+    padding: 3px 7px;
+    border-radius: 4px;
+    text-align: center;
+}
+
+#jump-input::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+}
+
+#jump-input:focus {
+    outline: none;
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.7);
+}
+
+#jump-total {
+    color: rgba(255, 255, 255, 0.6);
+    font-size: 0.8rem;
+}
+
+#jump-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#jump-btn {
+    font-size: 0.85rem;
+    padding: 4px 10px;
+}
+
+#folder-select {
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: white;
+    font-size: 0.9rem;
+    padding: 3px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+#folder-select option {
+    background: #222;
+    color: white;
+}
+
+
+/* Directory input: point the slideshow at any folder at runtime (Claude Opus 4.8, 2026-07-27) */
+#dir-form {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#dir-input {
+    width: 260px;
+    max-width: 40vw;
+    background: rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: white;
+    font-size: 0.85rem;
+    padding: 3px 7px;
+    border-radius: 4px;
+}
+
+#dir-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+#dir-input:focus {
+    outline: none;
+    background: rgba(255, 255, 255, 0.25);
+    border-color: rgba(255, 255, 255, 0.7);
+}
+
+#dir-btn, #browse-btn { font-size: 0.8rem; padding: 4px 10px; }
+
+/* Wraps, and the buttons may shrink to 48px: eleven of them at full padding ran off
+   the right edge on a phone (and just overflowed an iPad held upright), putting the
+   triage buttons out of reach. (Claude Fable 5.1, 2026-10-01) */
+#controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+#controls button {
+    flex: 1;
+    min-width: 48px;
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+button {
+    background: rgba(255, 255, 255, 0.2);
+    border: none;
+    color: white;
+    font-size: 1.5rem;
+    padding: 10px 20px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background 0.2s;
+}
+
+button:hover {
+    background: rgba(255, 255, 255, 0.4);
+}
+
+button:active {
+    background: rgba(255, 255, 255, 0.6);
+}
+
+/* Caption editor panel: pinned bottom, always interactive while in caption mode.
+   position:fixed + --kb-inset keeps the save bar above the iOS on-screen keyboard;
+   without this, body{overflow:hidden} traps the button below the visual viewport on
+   iPad with no way to scroll to it. --kb-inset/--vvh are set from the visualViewport
+   API in script.js (fall back to 0/100vh on browsers without it).
+   (Claude Opus 4.8, 2026-07-27) */
+#bottom-stack {
+    position: fixed;
+    bottom: var(--kb-inset, 0px);
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 10;
+    pointer-events: none;   /* only the panels inside it take clicks */
+    transition: bottom 0.15s ease-out;
+}
+
+#bottom-stack > * { pointer-events: auto; }
+
+#caption-panel {
+    padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.85) 30%);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#caption-panel.hidden { display: none; }
+
+#caption-text {
+    width: 100%;
+    min-height: 90px;
+    /* leave ~130px for the save bar + padding within the visible viewport so it
+       never gets pushed off-screen behind the keyboard (Claude Opus 4.8, 2026-07-27) */
+    max-height: max(90px, calc(var(--vvh, 100vh) - 130px));
+    resize: vertical;
+    background: rgba(20, 20, 20, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    color: #f3f3f3;
+    font-family: sans-serif;
+    font-size: 1rem;
+    line-height: 1.4;
+    padding: 10px 12px;
+    border-radius: 6px;
+}
+
+body.meta-on #caption-text {
+    max-height: max(90px, calc(var(--vvh, 100vh) - 180px));
+}
+
+#caption-text:focus {
+    outline: none;
+    border-color: rgba(120, 180, 255, 0.9);
+    background: rgba(25, 25, 25, 0.97);
+}
+
+#caption-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+#caption-status {
+    margin-right: auto;
+    font-size: 0.85rem;
+    color: rgba(255, 255, 255, 0.75);
+    text-shadow: 1px 1px 2px black;
+}
+#caption-status.dirty { color: #fbbf24; }
+#caption-status.saved { color: #22c55e; }
+#caption-status.error { color: #ef4444; }
+
+#caption-save-btn { font-size: 0.95rem; padding: 8px 18px; }
+
+.tag-caption { background: rgba(168, 85, 247, 0.3); }
+.tag-caption.active { background: rgba(168, 85, 247, 0.75); color: #fff; }
+
+/* Random-order and full-screen toggles: lit while on (Claude Fable 5.1, 2026-10-01) */
+.tag-random.active { background: rgba(255, 200, 0, 0.55); }
+.tag-fullscreen { font-size: 1.2rem; }
+.tag-fullscreen svg { display: block; margin: 0 auto; }
+.tag-fullscreen.active { background: rgba(56, 189, 248, 0.75); color: #fff; }
+
+/* Triage tag buttons (Claude Sonnet 4.6, 2026-06-15) */
+.tag-btn { font-size: 1rem; font-weight: bold; }
+.tag-keep   { background: rgba(34, 197, 94, 0.3); }
+.tag-keep:hover   { background: rgba(34, 197, 94, 0.6); }
+.tag-edit   { background: rgba(59, 130, 246, 0.3); }
+.tag-edit:hover   { background: rgba(59, 130, 246, 0.6); }
+.tag-delete { background: rgba(239, 68, 68, 0.3); }
+.tag-delete:hover { background: rgba(239, 68, 68, 0.6); }
+.tag-skip   { background: rgba(148, 163, 184, 0.2); }
+.tag-skip:hover   { background: rgba(148, 163, 184, 0.4); }
+
+/* Flash label centered over the image (Claude Sonnet 4.6, 2026-06-15) */
+#tag-flash {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: min(4rem, 14vw);   /* fits a phone held upright */
+    font-weight: bold;
+    white-space: nowrap;
+    text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s ease-in;
+}
+#tag-flash.visible {
+    opacity: 1;
+    transition: opacity 0s;
+}
+
+/* --- ComfyUI / A1111 metadata strip + popup (Claude Opus 5 (1M context), 2026-09-05) --- */
+
+.tag-meta { background: rgba(56, 189, 248, 0.3); font-size: 1.2rem; }
+.tag-meta:hover { background: rgba(56, 189, 248, 0.55); }
+.tag-meta.active { background: rgba(56, 189, 248, 0.75); color: #fff; }
+
+/* Settings strip under the image. Chips wrap but the strip is capped and scrolls,
+   so a workflow with a dozen LoRAs can't push the image off screen. */
+#meta-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 12px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    background: rgba(0, 0, 0, 0.78);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e8e8e8;
+    font-size: 0.82rem;
+}
+
+/* When the caption panel is open below it, the strip is no longer the bottom edge,
+   so it drops the safe-area padding that would otherwise double up. */
+#bottom-stack:has(#caption-panel:not(.hidden)) #meta-bar { padding-bottom: 8px; }
+
+#meta-bar.hidden { display: none; }
+
+#meta-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+    max-height: 4.6rem;
+    overflow-y: auto;
+}
+
+.meta-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 4px;
+    padding: 2px 7px;
+    max-width: 32ch;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.meta-chip b {
+    color: rgba(255, 255, 255, 0.5);
+    font-weight: 600;
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.meta-chip-lora {
+    background: rgba(168, 85, 247, 0.22);
+    border-color: rgba(168, 85, 247, 0.45);
+}
+
+.meta-chip-lora.off { opacity: 0.45; text-decoration: line-through; }
+
+.meta-chip-passes {
+    background: rgba(251, 191, 36, 0.18);
+    border-color: rgba(251, 191, 36, 0.4);
+    color: #fcd34d;
+}
+
+.meta-empty { color: rgba(255, 255, 255, 0.45); font-style: italic; }
+
+#meta-more-btn {
+    flex: 0 0 auto;
+    font-size: 0.82rem;
+    padding: 5px 12px;
+    background: rgba(56, 189, 248, 0.25);
+}
+
+#meta-more-btn:hover:not(:disabled) { background: rgba(56, 189, 248, 0.5); }
+#meta-more-btn:disabled { opacity: 0.35; cursor: default; }
+
+/* Popup: the full prompt, every setting, each block individually copyable */
+#meta-modal, #browse-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    z-index: 50;
+}
+
+#meta-modal.hidden, #browse-modal.hidden { display: none; }
+
+#meta-modal-box, #browse-box {
+    background: #1c1c1e;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    color: #ececec;
+    width: min(820px, 100%);
+    max-height: min(85vh, var(--vvh, 85vh));
+    display: flex;
+    flex-direction: column;
+}
+
+#meta-modal-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+#meta-modal-title { font-weight: 600; font-size: 0.95rem; }
+
+#meta-copy-status { margin-left: auto; font-size: 0.82rem; color: rgba(255,255,255,0.7); }
+#meta-copy-status.ok { color: #22c55e; }
+#meta-copy-status.error { color: #ef4444; }
+
+#meta-close-btn {
+    font-size: 1rem;
+    padding: 4px 10px;
+    line-height: 1;
+}
+
+#meta-modal-body {
+    padding: 14px 16px 18px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.meta-row { margin-bottom: 18px; }
+.meta-row:last-child { margin-bottom: 0; }
+
+.meta-row-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+}
+
+.meta-row-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.55);
+    font-weight: 700;
+}
+
+.meta-copy-btn {
+    font-size: 0.75rem;
+    padding: 3px 10px;
+    background: rgba(255, 255, 255, 0.14);
+    border-radius: 4px;
+}
+
+.meta-copy-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* Prompts are long and are read for their wording — wrap, don't scroll sideways */
+.meta-text {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.85rem;
+    line-height: 1.5;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    padding: 10px 12px;
+    max-height: 34vh;
+    overflow-y: auto;
+    user-select: text;
+}
+
+.meta-table {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    font-size: 0.88rem;
+}
+
+.meta-key { color: rgba(255, 255, 255, 0.55); }
+.meta-val { word-break: break-word; user-select: text; }
+
+.meta-list {
+    list-style: none;
+    font-size: 0.86rem;
+    line-height: 1.6;
+    word-break: break-word;
+    user-select: text;
+}
+
+.meta-list li { padding-left: 14px; position: relative; }
+.meta-list li::before { content: "•"; position: absolute; left: 0; color: rgba(255,255,255,0.35); }
+.meta-list li.primary-pass { color: #fcd34d; }
+
+.meta-raw-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 640px) {
+    /* Phone: the status row wraps too, with the path box on a line of its own */
+    #ui-overlay { padding: 12px; padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+    #status-bar { flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    #dir-form { flex: 1 1 100%; }
+    #dir-input { flex: 1; width: auto; max-width: none; }
+    #meta-modal { padding: 10px; }
+    #meta-bar { font-size: 0.78rem; }
+    #meta-chips { max-height: 5.5rem; }
+}
+
+/* Folder picker (Claude Sonnet 5.5, 2026-10-07) */
+#browse-box { width: min(560px, 100%); }
+#browse-head { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.12); }
+#browse-path { flex: 1; font-size: 0.85rem; word-break: break-all; }
+#browse-list { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 6px 8px; min-height: 120px; }
+.browse-item { display: block; width: 100%; text-align: left; background: none; border: 0; color: inherit; font-size: 0.95rem; padding: 9px 10px; border-radius: 6px; cursor: pointer; }
+.browse-item:hover { background: rgba(255,255,255,0.1); }
+#browse-foot { padding: 10px 16px; border-top: 1px solid rgba(255,255,255,0.12); text-align: right; }
+#browse-use:disabled { opacity: 0.35; }
+
+/* A Piwigo album is read-only (DS-4): keep/edit/delete and Save are shown as unavailable. (Claude Sonnet 5.5, 2026-12-02) */
+body.src-piwigo .tag-keep, body.src-piwigo .tag-edit, body.src-piwigo .tag-delete { opacity: 0.3; }
+#caption-text[readonly] { opacity: 0.85; cursor: default; }
+#caption-save-btn:disabled { opacity: 0.35; cursor: default; }

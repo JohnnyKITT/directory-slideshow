@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <!-- iPhone has no Fullscreen API for pages: "Add to Home Screen" is its full-screen
+         mode, and these make that launch without browser chrome. (Claude Fable 5.1, 2026-10-01) -->
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Directory Slideshow</title>
+    <link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+    <div id="slideshow-container">
+        <div id="image-wrapper">
+            <img id="current-image" src="" alt="Slideshow Image" draggable="false">
+            <div id="tag-flash"></div>
+        </div>
+
+        <div id="ui-overlay">
+            <div id="status-bar">
+                <form id="dir-form" action="javascript:void(0)" title="Point the slideshow at any directory on the host">
+                    <input id="dir-input" type="text" placeholder="/path/to/folder" spellcheck="false" autocapitalize="off" autocomplete="off">
+                    <button id="dir-btn" type="submit">Load dir</button>
+                    <button id="browse-btn" type="button" title="Browse drives and folders">Browse&hellip;</button>
+                </form>
+                <select id="folder-select" title="Browse subfolder"></select>
+                <span id="image-info">Loading...</span>
+                <form id="jump-form" action="javascript:void(0)">
+                    <input id="jump-input" type="number" min="1" placeholder="Go to #" title="Type image number and press Go or Enter" inputmode="numeric">
+                    <button id="jump-btn" type="submit">Go</button>
+                    <span id="jump-total"></span>
+                </form>
+            </div>
+            <div id="controls">
+                <button id="prev-btn" title="Previous (Left Arrow)">&#10094;</button>
+                <button id="play-pause-btn" title="Play/Pause (Space)">&#9208;</button>
+                <button id="next-btn" title="Next (Right Arrow)">&#10095;</button>
+                <button id="btn-random" title="Random / in-order (R)" class="tag-btn tag-random">&#128256;</button>
+                <button id="btn-fullscreen" title="Full screen, screen stays awake (F)" class="tag-btn tag-fullscreen">
+                    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button id="btn-caption" title="Caption editor (C)" class="tag-btn tag-caption">&#128221;</button>
+                <button id="btn-meta" title="Generation info (I)" class="tag-btn tag-meta">&#8505;</button>
+                <button id="btn-keep" title="Keep (K)" class="tag-btn tag-keep">K</button>
+                <button id="btn-edit" title="Edit (E)" class="tag-btn tag-edit">E</button>
+                <button id="btn-delete" title="Delete (D)" class="tag-btn tag-delete">D</button>
+                <button id="btn-skip" title="Skip (S)" class="tag-btn tag-skip">S</button>
+            </div>
+        </div>
+
+        <!-- Bottom stack: metadata strip above the caption editor so both can be open at
+             once — captions are often written from the generation prompt.
+             (Claude Opus 5 (1M context), 2026-09-05) -->
+        <div id="bottom-stack">
+            <!-- ComfyUI/A1111 generation settings strip (Claude Opus 5 (1M context), 2026-09-05) -->
+            <div id="meta-bar" class="hidden">
+                <div id="meta-chips"></div>
+                <button id="meta-more-btn" title="Full prompt & settings (P)">Prompt &#9662;</button>
+            </div>
+
+            <!-- Caption editor panel: hidden until caption mode is toggled (Claude Opus 4.8, 2026-07-27) -->
+            <div id="caption-panel" class="hidden">
+                <textarea id="caption-text" placeholder="Caption for this image… (Ctrl+Enter saves, auto-saves on navigate)" spellcheck="true"></textarea>
+                <div id="caption-bar">
+                    <span id="caption-status"></span>
+                    <button id="caption-save-btn" title="Save caption (Ctrl+Enter)">Save .txt</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Folder picker: drives, then subfolders (Claude Sonnet 5.5, 2026-10-07) -->
+        <div id="browse-modal" class="hidden">
+            <div id="browse-box" role="dialog" aria-label="Choose a folder">
+                <div id="browse-head">
+                    <button id="browse-up" type="button" title="Up one level">&#8593;</button>
+                    <span id="browse-path"></span>
+                    <button id="browse-close" type="button" title="Close (Esc)">&#10005;</button>
+                </div>
+                <div id="browse-list"></div>
+                <div id="browse-foot">
+                    <button id="browse-use" type="button">Use this folder</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Full metadata popup: prompt text + every setting, each copyable
+             (Claude Opus 5 (1M context), 2026-09-05) -->
+        <div id="meta-modal" class="hidden">
+            <div id="meta-modal-box" role="dialog" aria-label="Generation metadata">
+                <div id="meta-modal-head">
+                    <span id="meta-modal-title">Generation metadata</span>
+                    <span id="meta-copy-status"></span>
+                    <button id="meta-close-btn" title="Close (Esc)">&#10005;</button>
+                </div>
+                <div id="meta-modal-body"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="nosleep.min.js?v=0.12.0"></script>
+    <!-- The Screens core (core/ in the repo; build_dist.py copies it to dist/core/). (Claude Sonnet 5.5, 2026-12-03) -->
+    <script src="core/screen.js?v=11"></script>
+    <script src="core/pictures.js?v=10"></script>
+    <script src="script.js?v=11"></script>
+</body>
+</html>
