@@ -1,3 +1,7 @@
 fastapi>=0.110,<1.0
 uvicorn>=0.29,<1.0
 python-dotenv>=1.0,<2.0
+# FastAPI 0.165 calls opentelemetry's get_logger() with positional arguments, which opentelemetry-api 1.46.0 made
+# keyword-only: every request answered 500 on a fresh install (found 2026-12-04, Claude Sonnet 5.5). Lift this pin
+# once a FastAPI release calls it the new way.
+opentelemetry-api<1.46
